@@ -2,6 +2,9 @@
 
 A free training tool for concept artists to practice breaking down client briefs into actionable design questions.
 
+Live site:
+https://concept-art-training.vercel.app/
+
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Coverage](https://img.shields.io/badge/coverage-99.6%25-brightgreen.svg)
 
