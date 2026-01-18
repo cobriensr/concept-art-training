@@ -2,7 +2,6 @@ import React from 'react';
 import { useTheme } from '../hooks/Usetheme';
 import type { ApiConfig, ViewType } from '../types';
 import { getModelDisplayName } from '../utils/helpers';
-import { Button } from './ui';
 import { ThemeToggle } from './ui/ThemeToggle';
 
 interface NavigationProps {
@@ -39,6 +38,26 @@ export function Navigation({
 
   const modelDisplay = getModelDisplayName(apiConfig?.model);
 
+  // Nav button styles
+  const getNavButtonClass = (isActive: boolean): string => {
+    const baseClass =
+      'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-1';
+
+    if (isActive) {
+      return `${baseClass} bg-indigo-600 text-white`;
+    }
+
+    // Inactive state - dark text in light mode for better contrast
+    return isDark
+      ? `${baseClass} text-slate-300 hover:text-white hover:bg-slate-700`
+      : `${baseClass} text-gray-800 hover:text-gray-900 hover:bg-gray-100`;
+  };
+
+  // Secondary button class (Glossary, Settings)
+  const secondaryButtonClass = isDark
+    ? 'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 text-slate-300 hover:text-white hover:bg-slate-700'
+    : 'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 text-gray-800 hover:text-gray-900 hover:bg-gray-100';
+
   return (
     <nav
       className={`
@@ -55,43 +74,30 @@ export function Navigation({
             {navItems.map(item => {
               const isActive = currentView === item.id;
               return (
-                <Button
+                <button
                   key={item.id}
-                  variant={isActive ? 'navActive' : 'nav'}
-                  size="md"
+                  type="button"
                   onClick={() => setCurrentView(item.id)}
-                  className={
-                    isActive || isDark ? '' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'
-                  }
+                  className={getNavButtonClass(isActive)}
                 >
                   {item.icon} {item.label}
-                </Button>
+                </button>
               );
             })}
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <Button
-            variant="nav"
-            size="md"
-            onClick={onGlossaryOpen}
-            className={isDark ? '' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'}
-          >
+          <button type="button" onClick={onGlossaryOpen} className={secondaryButtonClass}>
             📚 Glossary
-          </Button>
+          </button>
 
           {/* Theme Toggle */}
           <ThemeToggle />
 
-          <Button
-            variant="nav"
-            size="md"
-            onClick={onSettingsOpen}
-            className={isDark ? '' : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100'}
-          >
+          <button type="button" onClick={onSettingsOpen} className={secondaryButtonClass}>
             <span className="w-2 h-2 rounded-full bg-green-400"></span>
             {modelDisplay}
-          </Button>
+          </button>
         </div>
       </div>
     </nav>
