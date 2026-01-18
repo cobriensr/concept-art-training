@@ -1,7 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ThemeContext } from '../contexts/ThemeContext';
+import { ThemeProvider } from '../contexts/ThemeProvider';
 import { INITIAL_FORM_DATA, randomizeFormData } from '../utils/Formdata';
 import { Generator } from './Generator';
+
+// Wrapper component for tests that need ThemeProvider (dark mode - default)
+const renderWithTheme = (ui: React.ReactElement) => {
+  return render(<ThemeProvider>{ui}</ThemeProvider>);
+};
+
+// Wrapper for light mode tests
+const renderWithLightTheme = (ui: React.ReactElement) => {
+  return render(
+    <ThemeContext.Provider value={{ isDark: false, theme: 'light', toggleTheme: vi.fn() }}>
+      {ui}
+    </ThemeContext.Provider>
+  );
+};
 
 describe('Generator', () => {
   const defaultProps = {
@@ -14,23 +30,23 @@ describe('Generator', () => {
   };
 
   it('should render the form title', () => {
-    render(<Generator {...defaultProps} />);
+    renderWithTheme(<Generator {...defaultProps} />);
     expect(screen.getByText('Generate New Brief')).toBeInTheDocument();
   });
 
   it('should render design type field', () => {
-    render(<Generator {...defaultProps} />);
+    renderWithTheme(<Generator {...defaultProps} />);
     expect(screen.getByText('Design Type')).toBeInTheDocument();
   });
 
   it('should render difficulty selector', () => {
-    render(<Generator {...defaultProps} />);
+    renderWithTheme(<Generator {...defaultProps} />);
     expect(screen.getByLabelText('Difficulty')).toBeInTheDocument();
   });
 
   it('should call onRandomize when randomize button clicked', () => {
     const onRandomize = vi.fn();
-    render(<Generator {...defaultProps} onRandomize={onRandomize} />);
+    renderWithTheme(<Generator {...defaultProps} onRandomize={onRandomize} />);
 
     fireEvent.click(screen.getByText('🎲 Randomize'));
     expect(onRandomize).toHaveBeenCalledTimes(1);
@@ -38,29 +54,29 @@ describe('Generator', () => {
 
   it('should call onGenerate when generate button clicked', () => {
     const onGenerate = vi.fn();
-    render(<Generator {...defaultProps} onGenerate={onGenerate} />);
+    renderWithTheme(<Generator {...defaultProps} onGenerate={onGenerate} />);
 
     fireEvent.click(screen.getByText('✨ Generate Client Brief'));
     expect(onGenerate).toHaveBeenCalledTimes(1);
   });
 
   it('should show loading state', () => {
-    render(<Generator {...defaultProps} isLoading={true} />);
+    renderWithTheme(<Generator {...defaultProps} isLoading={true} />);
     expect(screen.getByText('Generating...')).toBeInTheDocument();
   });
 
   it('should disable button when loading', () => {
-    render(<Generator {...defaultProps} isLoading={true} />);
+    renderWithTheme(<Generator {...defaultProps} isLoading={true} />);
     expect(screen.getByRole('button', { name: /generating/i })).toBeDisabled();
   });
 
   it('should show error message', () => {
-    render(<Generator {...defaultProps} error="Test error message" />);
+    renderWithTheme(<Generator {...defaultProps} error="Test error message" />);
     expect(screen.getByText('Test error message')).toBeInTheDocument();
   });
 
   it('should show conditional fields for Character type', () => {
-    render(<Generator {...defaultProps} />);
+    renderWithTheme(<Generator {...defaultProps} />);
     expect(screen.getByText('Character Specifics')).toBeInTheDocument();
     expect(screen.getByText('Character Role')).toBeInTheDocument();
     expect(screen.getByText('Body Type')).toBeInTheDocument();
@@ -69,7 +85,7 @@ describe('Generator', () => {
 
   it('should call onFormChange when difficulty changes', () => {
     const onFormChange = vi.fn();
-    render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+    renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
     fireEvent.change(screen.getByLabelText('Difficulty'), {
       target: { value: 'Hard' },
@@ -79,12 +95,12 @@ describe('Generator', () => {
   });
 
   it('should render special twist input', () => {
-    render(<Generator {...defaultProps} />);
+    renderWithTheme(<Generator {...defaultProps} />);
     expect(screen.getByPlaceholderText(/bioluminescent/i)).toBeInTheDocument();
   });
 
   it('should render all style fields', () => {
-    render(<Generator {...defaultProps} />);
+    renderWithTheme(<Generator {...defaultProps} />);
     expect(screen.getByText('Tone/Mood')).toBeInTheDocument();
     expect(screen.getByText('Art Style')).toBeInTheDocument();
     expect(screen.getByText('Target Audience')).toBeInTheDocument();
@@ -96,7 +112,7 @@ describe('Generator', () => {
   describe('handleChange for designType', () => {
     it('should reset conditional fields when design type changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       // Change design type from Character to Environment
       fireEvent.change(screen.getByLabelText('Design Type'), {
@@ -115,7 +131,7 @@ describe('Generator', () => {
 
     it('should update conditional fields with new options for Prop design type', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       fireEvent.change(screen.getByLabelText('Design Type'), {
         target: { value: 'Prop' },
@@ -130,7 +146,7 @@ describe('Generator', () => {
 
     it('should update conditional fields with new options for Vehicle design type', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       fireEvent.change(screen.getByLabelText('Design Type'), {
         target: { value: 'Vehicle' },
@@ -145,7 +161,7 @@ describe('Generator', () => {
 
     it('should update conditional fields with new options for Creature design type', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       fireEvent.change(screen.getByLabelText('Design Type'), {
         target: { value: 'Creature' },
@@ -164,7 +180,7 @@ describe('Generator', () => {
   describe('Conditional field interactions', () => {
     it('should call onFormChange when first conditional field changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       // For Character type, first conditional field uses id="conditional-field-1"
       const conditionalField1 = document.getElementById('conditional-field-1') as HTMLSelectElement;
@@ -187,7 +203,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when second conditional field changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       // For Character type, second conditional field uses id="conditional-field-2"
       const conditionalField2 = document.getElementById('conditional-field-2') as HTMLSelectElement;
@@ -209,7 +225,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when third conditional field changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       // For Character type, third conditional field uses id="conditional-field-3"
       const conditionalField3 = document.getElementById('conditional-field-3') as HTMLSelectElement;
@@ -235,7 +251,7 @@ describe('Generator', () => {
   describe('Project context field interactions', () => {
     it('should call onFormChange when project type changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const projectTypeSelect = document.getElementById('project-type') as HTMLSelectElement;
       expect(projectTypeSelect).not.toBeNull();
@@ -256,7 +272,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when genre changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const genreSelect = document.getElementById('genre') as HTMLSelectElement;
       expect(genreSelect).not.toBeNull();
@@ -279,7 +295,7 @@ describe('Generator', () => {
   describe('Style field interactions', () => {
     it('should call onFormChange when tone changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const toneSelect = document.getElementById('tone') as HTMLSelectElement;
       expect(toneSelect).not.toBeNull();
@@ -300,7 +316,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when art style changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const artStyleSelect = document.getElementById('art-style') as HTMLSelectElement;
       expect(artStyleSelect).not.toBeNull();
@@ -321,7 +337,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when target audience changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const audienceSelect = document.getElementById('target-audience') as HTMLSelectElement;
       expect(audienceSelect).not.toBeNull();
@@ -342,7 +358,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when asset priority changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const prioritySelect = document.getElementById('asset-priority') as HTMLSelectElement;
       expect(prioritySelect).not.toBeNull();
@@ -365,7 +381,7 @@ describe('Generator', () => {
   describe('Technical field interactions', () => {
     it('should call onFormChange when deliverable type changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const deliverableSelect = document.getElementById('deliverable-type') as HTMLSelectElement;
       expect(deliverableSelect).not.toBeNull();
@@ -386,7 +402,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when technical context changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const technicalSelect = document.getElementById('technical-context') as HTMLSelectElement;
       expect(technicalSelect).not.toBeNull();
@@ -409,7 +425,7 @@ describe('Generator', () => {
   describe('Optional field interactions', () => {
     it('should call onFormChange when era input changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const eraInput = document.getElementById('era') as HTMLInputElement;
       expect(eraInput).not.toBeNull();
@@ -427,7 +443,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when culture input changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const cultureInput = document.getElementById('culture') as HTMLInputElement;
       expect(cultureInput).not.toBeNull();
@@ -445,7 +461,7 @@ describe('Generator', () => {
 
     it('should call onFormChange when twist input changes', () => {
       const onFormChange = vi.fn();
-      render(<Generator {...defaultProps} onFormChange={onFormChange} />);
+      renderWithTheme(<Generator {...defaultProps} onFormChange={onFormChange} />);
 
       const twistInput = document.getElementById('twist') as HTMLInputElement;
       expect(twistInput).not.toBeNull();
@@ -468,7 +484,7 @@ describe('Generator', () => {
         ...INITIAL_FORM_DATA,
         designType: 'Environment' as const,
       };
-      render(<Generator {...defaultProps} formData={environmentFormData} />);
+      renderWithTheme(<Generator {...defaultProps} formData={environmentFormData} />);
 
       expect(screen.getByText('Environment Specifics')).toBeInTheDocument();
     });
@@ -478,7 +494,7 @@ describe('Generator', () => {
         ...INITIAL_FORM_DATA,
         designType: 'Prop' as const,
       };
-      render(<Generator {...defaultProps} formData={propFormData} />);
+      renderWithTheme(<Generator {...defaultProps} formData={propFormData} />);
 
       expect(screen.getByText('Prop Specifics')).toBeInTheDocument();
     });
@@ -488,7 +504,7 @@ describe('Generator', () => {
         ...INITIAL_FORM_DATA,
         designType: 'Vehicle' as const,
       };
-      render(<Generator {...defaultProps} formData={vehicleFormData} />);
+      renderWithTheme(<Generator {...defaultProps} formData={vehicleFormData} />);
 
       expect(screen.getByText('Vehicle Specifics')).toBeInTheDocument();
     });
@@ -498,7 +514,7 @@ describe('Generator', () => {
         ...INITIAL_FORM_DATA,
         designType: 'Creature' as const,
       };
-      render(<Generator {...defaultProps} formData={creatureFormData} />);
+      renderWithTheme(<Generator {...defaultProps} formData={creatureFormData} />);
 
       expect(screen.getByText('Creature Specifics')).toBeInTheDocument();
     });
@@ -508,7 +524,7 @@ describe('Generator', () => {
         ...INITIAL_FORM_DATA,
         designType: 'Weapon' as const,
       };
-      render(<Generator {...defaultProps} formData={weaponFormData} />);
+      renderWithTheme(<Generator {...defaultProps} formData={weaponFormData} />);
 
       expect(screen.getByText('Weapon Specifics')).toBeInTheDocument();
     });
@@ -516,7 +532,7 @@ describe('Generator', () => {
 
   describe('Error state handling', () => {
     it('should display error with correct styling', () => {
-      render(<Generator {...defaultProps} error="API connection failed" />);
+      renderWithTheme(<Generator {...defaultProps} error="API connection failed" />);
 
       const errorElement = screen.getByText('API connection failed');
       expect(errorElement).toBeInTheDocument();
@@ -525,9 +541,56 @@ describe('Generator', () => {
     });
 
     it('should not display error section when error is null', () => {
-      render(<Generator {...defaultProps} error={null} />);
+      renderWithTheme(<Generator {...defaultProps} error={null} />);
 
       expect(screen.queryByText(/error/i)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Light mode rendering', () => {
+    it('should render with light mode styles', () => {
+      renderWithLightTheme(<Generator {...defaultProps} />);
+
+      // Title should have dark text in light mode
+      expect(screen.getByText('Generate New Brief')).toHaveClass('text-gray-900');
+    });
+
+    it('should render form container with light mode styles', () => {
+      const { container } = renderWithLightTheme(<Generator {...defaultProps} />);
+
+      // Check for light mode container class
+      const formContainer = container.querySelector('.bg-white');
+      expect(formContainer).toBeInTheDocument();
+    });
+
+    it('should render select fields with light mode styles', () => {
+      renderWithLightTheme(<Generator {...defaultProps} />);
+
+      const designTypeSelect = screen.getByLabelText('Design Type');
+      expect(designTypeSelect).toHaveClass('bg-white');
+      expect(designTypeSelect).toHaveClass('text-gray-900');
+    });
+
+    it('should render labels with light mode styles', () => {
+      renderWithLightTheme(<Generator {...defaultProps} />);
+
+      const label = screen.getByText('Design Type');
+      expect(label).toHaveClass('text-gray-700');
+    });
+
+    it('should render section headers with light mode styles', () => {
+      renderWithLightTheme(<Generator {...defaultProps} />);
+
+      const sectionHeader = screen.getByText('Project Context');
+      expect(sectionHeader).toHaveClass('text-gray-500');
+    });
+
+    it('should render optional inputs with light mode styles', () => {
+      renderWithLightTheme(<Generator {...defaultProps} />);
+
+      const eraInput = screen.getByLabelText('Era/Time Period');
+      expect(eraInput).toHaveClass('bg-white');
+      expect(eraInput).toHaveClass('text-gray-900');
     });
   });
 });

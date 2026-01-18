@@ -1,394 +1,280 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ThemeContext } from '../contexts/ThemeContext';
 import { ThemeProvider } from '../contexts/ThemeProvider';
 import type { Brief } from '../types';
 import { History } from './History';
 
-// Mock localStorage and matchMedia for ThemeProvider
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: vi.fn((key: string) => store[key] ?? null),
-    setItem: vi.fn((key: string, value: string) => {
-      store[key] = value;
-    }),
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-const matchMediaMock = vi.fn(() => ({
-  matches: false,
-  media: '',
-  onchange: null,
-  addListener: vi.fn(),
-  removeListener: vi.fn(),
-  addEventListener: vi.fn(),
-  removeEventListener: vi.fn(),
-  dispatchEvent: vi.fn(),
-}));
-
-// Mock clipboard
-const mockWriteText = vi.fn();
-
-// Mock alert and confirm
-const mockAlert = vi.fn();
-const mockConfirm = vi.fn();
-
-const renderWithTheme = (ui: React.ReactElement): ReturnType<typeof render> => {
+// Wrapper component for tests that need ThemeProvider (dark mode - default)
+const renderWithTheme = (ui: React.ReactElement) => {
   return render(<ThemeProvider>{ui}</ThemeProvider>);
 };
 
-describe('History', () => {
-  const mockBriefs: Brief[] = [
-    {
-      id: '1',
-      content: 'Design a fierce dragon character',
-      clientName: 'Alice',
-      companyName: 'Dragon Studios',
-      createdAt: '2024-01-15T12:00:00Z',
-      submitted: true,
-      parameters: {
-        designType: 'Character',
-        difficulty: 'Hard',
-        genre: 'Fantasy',
-        projectType: 'AAA Video Game',
-        tone: 'Epic',
-        artStyle: 'Semi-realistic',
-        targetAudience: 'Teen (13-17)',
-        assetPriority: 'Hero Asset (Primary Focus)',
-        deliverableType: '2D Illustration',
-        technicalContext: 'Current-Gen Console',
-        era: '',
-        culture: '',
-        twist: '',
-        conditionalField1: '',
-        conditionalField2: '',
-        conditionalField3: '',
-      },
-      personality: { id: 'demanding', name: 'The Perfectionist', desc: 'Very demanding' },
-      breakdown: {},
-      qaHistory: [],
-    },
-    {
-      id: '2',
-      content: 'Create a cozy tavern environment',
-      clientName: 'Bob',
-      companyName: 'Indie Games Co',
-      createdAt: '2024-01-14T10:00:00Z',
-      submitted: false,
-      parameters: {
-        designType: 'Environment',
-        difficulty: 'Medium',
-        genre: 'Fantasy',
-        projectType: 'Indie Video Game',
-        tone: 'Cozy',
-        artStyle: 'Stylized',
-        targetAudience: 'Everyone',
-        assetPriority: 'Supporting Asset',
-        deliverableType: 'Environment Painting',
-        technicalContext: 'Mobile',
-        era: 'Medieval',
-        culture: 'European',
-        twist: '',
-        conditionalField1: '',
-        conditionalField2: '',
-        conditionalField3: '',
-      },
-      personality: { id: 'helpful', name: 'The Collaborator', desc: 'Helpful' },
-      breakdown: {},
-      qaHistory: [],
-    },
-    {
-      id: '3',
-      content: 'Design a magical weapon prop',
-      clientName: 'Carol',
-      companyName: 'Fantasy Forge',
-      createdAt: '2024-01-13T08:00:00Z',
-      submitted: true,
-      parameters: {
-        designType: 'Prop',
-        difficulty: 'Easy',
-        genre: 'Fantasy',
-        projectType: 'Film/Animation',
-        tone: 'Whimsical',
-        artStyle: 'Stylized',
-        targetAudience: 'Kids (6-12)',
-        assetPriority: 'Background Asset',
-        deliverableType: '3D Model',
-        technicalContext: 'VR/AR',
-        era: '',
-        culture: '',
-        twist: 'Glowing runes',
-        conditionalField1: '',
-        conditionalField2: '',
-        conditionalField3: '',
-      },
-      personality: { id: 'vague', name: 'The Visionary', desc: 'Abstract' },
-      breakdown: {},
-      qaHistory: [],
-    },
-  ];
+// Wrapper for light mode tests
+const renderWithLightTheme = (ui: React.ReactElement) => {
+  return render(
+    <ThemeContext.Provider value={{ isDark: false, theme: 'light', toggleTheme: vi.fn() }}>
+      {ui}
+    </ThemeContext.Provider>
+  );
+};
 
-  const mockOnLoadBrief = vi.fn();
-  const mockOnDeleteBrief = vi.fn();
-  const mockOnNewBrief = vi.fn();
+describe('History', () => {
+  const mockBrief: Brief = {
+    id: '1',
+    content: 'Test brief content',
+    clientName: 'John Doe',
+    companyName: 'Test Company',
+    parameters: {
+      designType: 'Character',
+      difficulty: 'Medium',
+      projectType: 'AAA Video Game',
+      genre: 'Fantasy',
+      tone: 'Epic',
+      artStyle: 'Realistic',
+      targetAudience: 'Adult (18+)',
+      assetPriority: 'Hero Asset',
+      deliverableType: '2D Illustration',
+      technicalContext: 'Current-Gen Console',
+      conditionalField1: 'Hero/Protagonist',
+      conditionalField2: 'Athletic',
+      conditionalField3: 'Adult (25-45)',
+      era: '',
+      culture: '',
+      twist: '',
+    },
+    personality: { id: 'friendly', name: 'Friendly', desc: 'Warm and helpful' },
+    createdAt: new Date().toISOString(),
+    submitted: false,
+    breakdown: {},
+    qaHistory: [],
+  };
+
+  const defaultProps = {
+    savedBriefs: [mockBrief],
+    onLoadBrief: vi.fn(),
+    onDeleteBrief: vi.fn(),
+    onNewBrief: vi.fn(),
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    // Mock clipboard - ensure it exists first, then spy on it
-    mockWriteText.mockReset();
-    mockWriteText.mockResolvedValue(undefined);
-
-    // Mock clipboard based on whether it already exists
-    if (navigator.clipboard) {
-      // If it exists, try to replace writeText
-      try {
-        vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(mockWriteText);
-      } catch {
-        // If spy fails, try defineProperty on clipboard
-        Object.defineProperty(navigator.clipboard, 'writeText', {
-          value: mockWriteText,
-          configurable: true,
-          writable: true,
-        });
-      }
-    } else {
-      // Create clipboard object if it doesn't exist
-      Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: mockWriteText, readText: vi.fn() },
-        configurable: true,
-        writable: true,
-      });
-    }
-
-    // Mock localStorage
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: localStorageMock,
-      writable: true,
-      configurable: true,
-    });
-
-    // Mock matchMedia
-    Object.defineProperty(globalThis, 'matchMedia', {
-      value: matchMediaMock,
-      writable: true,
-      configurable: true,
-    });
-
-    // Mock location - CRITICAL for share link functionality
-    Object.defineProperty(globalThis, 'location', {
-      value: {
-        origin: 'http://localhost:3000',
-        pathname: '/',
-        href: 'http://localhost:3000/',
-      },
-      writable: true,
-      configurable: true,
-    });
-
-    // Mock alert
-    globalThis.alert = mockAlert;
-
-    // Mock confirm
-    globalThis.confirm = mockConfirm;
-
-    localStorageMock.clear();
-    document.documentElement.classList.remove('dark', 'light');
   });
 
-  it('should render empty state when no briefs', () => {
-    renderWithTheme(
-      <History
-        savedBriefs={[]}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
-
-    expect(screen.getByText(/No saved briefs yet/)).toBeInTheDocument();
+  it('should render the history title', () => {
+    renderWithTheme(<History {...defaultProps} />);
+    expect(screen.getByText('Brief History')).toBeInTheDocument();
   });
 
-  it('should render list of briefs', () => {
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
-
-    expect(screen.getByText(/Dragon Studios/)).toBeInTheDocument();
-    expect(screen.getByText(/Indie Games Co/)).toBeInTheDocument();
-    expect(screen.getByText(/Fantasy Forge/)).toBeInTheDocument();
+  it('should show briefs count', () => {
+    renderWithTheme(<History {...defaultProps} />);
+    expect(screen.getByText('1 briefs saved')).toBeInTheDocument();
   });
 
-  it('should show brief count', () => {
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
-
-    expect(screen.getByText(/3 briefs saved/)).toBeInTheDocument();
+  it('should render brief items', () => {
+    renderWithTheme(<History {...defaultProps} />);
+    expect(screen.getByText('Character')).toBeInTheDocument();
+    expect(screen.getByText('Test Company')).toBeInTheDocument();
   });
 
-  it('should show difficulty badges', () => {
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
+  it('should show empty state when no briefs', () => {
+    renderWithTheme(<History {...defaultProps} savedBriefs={[]} />);
+    expect(screen.getByText('No saved briefs yet.')).toBeInTheDocument();
+  });
 
-    expect(screen.getByText('Hard')).toBeInTheDocument();
-    expect(screen.getByText('Medium')).toBeInTheDocument();
-    expect(screen.getByText('Easy')).toBeInTheDocument();
+  it('should call onNewBrief when generate button clicked in empty state', () => {
+    const onNewBrief = vi.fn();
+    renderWithTheme(<History {...defaultProps} savedBriefs={[]} onNewBrief={onNewBrief} />);
+
+    fireEvent.click(screen.getByText('Generate Your First Brief'));
+    expect(onNewBrief).toHaveBeenCalledTimes(1);
+  });
+
+  it('should call onLoadBrief when brief item clicked', () => {
+    const onLoadBrief = vi.fn();
+    renderWithTheme(<History {...defaultProps} onLoadBrief={onLoadBrief} />);
+
+    fireEvent.click(screen.getByText('Character'));
+    expect(onLoadBrief).toHaveBeenCalledWith(mockBrief);
+  });
+
+  it('should call onDeleteBrief when delete button clicked', () => {
+    const onDeleteBrief = vi.fn();
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+
+    renderWithTheme(<History {...defaultProps} onDeleteBrief={onDeleteBrief} />);
+
+    const deleteButton = screen.getByLabelText('Delete brief');
+    fireEvent.click(deleteButton);
+
+    expect(onDeleteBrief).toHaveBeenCalledWith('1');
+  });
+
+  it('should not delete when confirm is cancelled', () => {
+    const onDeleteBrief = vi.fn();
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(false);
+
+    renderWithTheme(<History {...defaultProps} onDeleteBrief={onDeleteBrief} />);
+
+    const deleteButton = screen.getByLabelText('Delete brief');
+    fireEvent.click(deleteButton);
+
+    expect(onDeleteBrief).not.toHaveBeenCalled();
+  });
+
+  it('should copy share link when share button clicked', () => {
+    const mockClipboard = {
+      writeText: vi.fn().mockResolvedValue(undefined),
+    };
+    Object.assign(navigator, { clipboard: mockClipboard });
+    const alertSpy = vi.spyOn(globalThis, 'alert').mockImplementation(() => {});
+
+    renderWithTheme(<History {...defaultProps} />);
+
+    const shareButton = screen.getByLabelText('Share brief');
+    fireEvent.click(shareButton);
+
+    expect(mockClipboard.writeText).toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+
+  it('should show difficulty badge with correct color for Easy', () => {
+    const easyBrief = {
+      ...mockBrief,
+      parameters: { ...mockBrief.parameters, difficulty: 'Easy' as const },
+    };
+    renderWithTheme(<History {...defaultProps} savedBriefs={[easyBrief]} />);
+
+    const badge = screen.getByText('Easy');
+    expect(badge).toHaveClass('bg-green-900');
+  });
+
+  it('should show difficulty badge with correct color for Medium', () => {
+    renderWithTheme(<History {...defaultProps} />);
+
+    const badge = screen.getByText('Medium');
+    expect(badge).toHaveClass('bg-yellow-900');
+  });
+
+  it('should show difficulty badge with correct color for Hard', () => {
+    const hardBrief = {
+      ...mockBrief,
+      parameters: { ...mockBrief.parameters, difficulty: 'Hard' as const },
+    };
+    renderWithTheme(<History {...defaultProps} savedBriefs={[hardBrief]} />);
+
+    const badge = screen.getByText('Hard');
+    expect(badge).toHaveClass('bg-red-900');
   });
 
   it('should show completed indicator for submitted briefs', () => {
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
+    const submittedBrief = { ...mockBrief, submitted: true };
+    renderWithTheme(<History {...defaultProps} savedBriefs={[submittedBrief]} />);
 
-    const completedIndicators = screen.getAllByText(/Completed/);
-    expect(completedIndicators).toHaveLength(2);
+    expect(screen.getByText('✓ Completed')).toBeInTheDocument();
   });
 
-  it('should call onLoadBrief when brief is clicked', async () => {
-    const user = userEvent.setup();
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
+  describe('Light mode rendering', () => {
+    it('should render title with light mode text color', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
 
-    // Find the text, then navigate up to the button
-    const companyText = screen.getByText(/Dragon Studios/);
-    const button = companyText.closest('button');
-
-    expect(button).toBeInTheDocument();
-    await user.click(button!);
-
-    expect(mockOnLoadBrief).toHaveBeenCalledTimes(1);
-    expect(mockOnLoadBrief).toHaveBeenCalledWith(mockBriefs[0]);
-  });
-
-  it('should call onNewBrief when generate button clicked', async () => {
-    const user = userEvent.setup();
-    renderWithTheme(
-      <History
-        savedBriefs={[]}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
-
-    const generateButton = screen.getByRole('button', { name: /Generate Your First Brief/i });
-    await user.click(generateButton);
-
-    expect(mockOnNewBrief).toHaveBeenCalledTimes(1);
-  });
-
-  it('should copy share link when share button clicked', async () => {
-    const user = userEvent.setup();
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
-
-    const shareButtons = screen.getAllByRole('button', { name: /Share brief/i });
-    expect(shareButtons.length).toBeGreaterThan(0);
-
-    await user.click(shareButtons[0]!);
-
-    // Alert is called AFTER clipboard.writeText in the component
-    // If alert is called, the share function ran successfully
-    await waitFor(() => {
-      expect(mockAlert).toHaveBeenCalledWith(
-        'Share link copied! Others will need their own API key to use this brief.'
-      );
+      const title = screen.getByText('Brief History');
+      expect(title).toHaveClass('text-gray-900');
     });
-  });
 
-  it('should delete brief when confirmed', async () => {
-    const user = userEvent.setup();
-    mockConfirm.mockReturnValue(true);
+    it('should render briefs count with light mode text color', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
 
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
+      const count = screen.getByText('1 briefs saved');
+      expect(count).toHaveClass('text-gray-500');
+    });
 
-    const deleteButtons = screen.getAllByRole('button', { name: /Delete brief/i });
-    expect(deleteButtons.length).toBeGreaterThan(0);
+    it('should render empty state with light mode styles', () => {
+      const { container } = renderWithLightTheme(<History {...defaultProps} savedBriefs={[]} />);
 
-    await user.click(deleteButtons[0]!);
+      const emptyContainer = container.querySelector('.bg-white');
+      expect(emptyContainer).toBeInTheDocument();
 
-    expect(mockConfirm).toHaveBeenCalled();
-    expect(mockOnDeleteBrief).toHaveBeenCalledWith('1');
-  });
+      const message = screen.getByText('No saved briefs yet.');
+      expect(message).toHaveClass('text-gray-500');
+    });
 
-  it('should not delete when cancelled', async () => {
-    const user = userEvent.setup();
-    mockConfirm.mockReturnValue(false);
+    it('should render brief card with light mode styles', () => {
+      const { container } = renderWithLightTheme(<History {...defaultProps} />);
 
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
+      const card = container.querySelector('.bg-white');
+      expect(card).toBeInTheDocument();
+    });
 
-    const deleteButtons = screen.getAllByRole('button', { name: /Delete brief/i });
-    expect(deleteButtons.length).toBeGreaterThan(0);
+    it('should render Easy difficulty badge with light mode colors', () => {
+      const easyBrief = {
+        ...mockBrief,
+        parameters: { ...mockBrief.parameters, difficulty: 'Easy' as const },
+      };
+      renderWithLightTheme(<History {...defaultProps} savedBriefs={[easyBrief]} />);
 
-    await user.click(deleteButtons[0]!);
+      const badge = screen.getByText('Easy');
+      expect(badge).toHaveClass('bg-green-100');
+      expect(badge).toHaveClass('text-green-700');
+    });
 
-    expect(mockConfirm).toHaveBeenCalled();
-    expect(mockOnDeleteBrief).not.toHaveBeenCalled();
-  });
+    it('should render Medium difficulty badge with light mode colors', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
 
-  it('should render Brief History heading', () => {
-    renderWithTheme(
-      <History
-        savedBriefs={mockBriefs}
-        onLoadBrief={mockOnLoadBrief}
-        onDeleteBrief={mockOnDeleteBrief}
-        onNewBrief={mockOnNewBrief}
-      />
-    );
+      const badge = screen.getByText('Medium');
+      expect(badge).toHaveClass('bg-yellow-100');
+      expect(badge).toHaveClass('text-yellow-700');
+    });
 
-    expect(screen.getByText('Brief History')).toBeInTheDocument();
+    it('should render Hard difficulty badge with light mode colors', () => {
+      const hardBrief = {
+        ...mockBrief,
+        parameters: { ...mockBrief.parameters, difficulty: 'Hard' as const },
+      };
+      renderWithLightTheme(<History {...defaultProps} savedBriefs={[hardBrief]} />);
+
+      const badge = screen.getByText('Hard');
+      expect(badge).toHaveClass('bg-red-100');
+      expect(badge).toHaveClass('text-red-700');
+    });
+
+    it('should render design type with light mode text color', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
+
+      const designType = screen.getByText('Character');
+      expect(designType).toHaveClass('text-gray-900');
+    });
+
+    it('should render company name with light mode text color', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
+
+      const company = screen.getByText('Test Company');
+      expect(company).toHaveClass('text-gray-500');
+    });
+
+    it('should render completed indicator with light mode color', () => {
+      const submittedBrief = { ...mockBrief, submitted: true };
+      renderWithLightTheme(<History {...defaultProps} savedBriefs={[submittedBrief]} />);
+
+      const completed = screen.getByText('✓ Completed');
+      expect(completed).toHaveClass('text-green-600');
+    });
+
+    it('should render action buttons with light mode hover styles', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
+
+      const shareButton = screen.getByLabelText('Share brief');
+      expect(shareButton).toHaveClass('text-gray-400');
+
+      const deleteButton = screen.getByLabelText('Delete brief');
+      expect(deleteButton).toHaveClass('text-gray-400');
+    });
+
+    it('should render metadata with light mode text color', () => {
+      renderWithLightTheme(<History {...defaultProps} />);
+
+      const metadata = screen.getByText(/Fantasy/);
+      expect(metadata).toHaveClass('text-gray-500');
+    });
   });
 });
