@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { Button } from './ui';
 import { BREAKDOWN_CATEGORIES } from '../data';
-import { getInitials, encodeShareData } from '../utils/helpers';
+import { useTheme } from '../hooks/Usetheme';
 import type {
-  Brief,
-  BreakdownData,
   AiComparisonData,
-  ResearchSuggestions,
+  BreakdownData,
+  Brief,
   ChatMessage,
+  ResearchSuggestions,
 } from '../types';
+import { encodeShareData, getInitials } from '../utils/helpers';
+import { Button } from './ui';
 
 interface WorkspaceProps {
   brief: Brief | null;
@@ -57,6 +58,7 @@ export function Workspace({
   onNewBrief,
   isLoading,
 }: WorkspaceProps): React.JSX.Element {
+  const { isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<TabId>('brief');
 
   const copyShareLink = (): void => {
@@ -77,7 +79,9 @@ export function Workspace({
   if (!brief) {
     return (
       <div className="max-w-4xl mx-auto p-6 text-center">
-        <p className="text-slate-400">No active brief. Generate or load one to continue.</p>
+        <p className={isDark ? 'text-slate-400' : 'text-gray-500'}>
+          No active brief. Generate or load one to continue.
+        </p>
         <Button variant="primary" className="mt-4" onClick={onNewBrief}>
           Generate New Brief
         </Button>
@@ -104,14 +108,36 @@ export function Workspace({
     setActiveTab(tab.id);
   };
 
+  const getTabClass = (tab: TabConfig): string => {
+    if (activeTab === tab.id) {
+      return isDark
+        ? 'bg-slate-700 text-white'
+        : 'bg-white text-gray-800 border border-gray-200 border-b-white -mb-px';
+    }
+    if (tab.disabled) {
+      return isDark
+        ? 'bg-slate-700/50 text-slate-500 cursor-not-allowed'
+        : 'bg-gray-100 text-gray-400 cursor-not-allowed';
+    }
+    return isDark
+      ? 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+      : 'bg-gray-100 text-gray-600 hover:bg-gray-200';
+  };
+
   return (
     <div className="max-w-6xl mx-auto p-4">
       {/* Workspace Header */}
-      <div className="bg-slate-800 rounded-t-xl p-4 border-b border-slate-700">
+      <div
+        className={`rounded-t-xl p-4 border ${
+          isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white">{brief.parameters.designType} Brief</h2>
-            <p className="text-sm text-slate-400">
+            <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+              {brief.parameters.designType} Brief
+            </h2>
+            <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
               {brief.companyName} • {brief.parameters.difficulty} Difficulty
             </p>
           </div>
@@ -134,13 +160,7 @@ export function Workspace({
               key={tab.id}
               onClick={() => handleTabClick(tab)}
               disabled={tab.disabled}
-              className={`px-3 py-1.5 text-sm rounded-t-lg transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-white text-gray-800'
-                  : tab.disabled
-                    ? 'bg-slate-700/50 text-slate-500 cursor-not-allowed'
-                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-              }`}
+              className={`px-3 py-1.5 text-sm rounded-t-lg transition-colors ${getTabClass(tab)}`}
             >
               {tab.icon} {tab.label}
             </button>
@@ -149,10 +169,14 @@ export function Workspace({
       </div>
 
       {/* Tab Content */}
-      <div className="bg-white rounded-b-xl shadow-xl min-h-[500px]">
-        {activeTab === 'brief' && <BriefTab brief={brief} />}
+      <div
+        className={`rounded-b-xl min-h-[500px] border border-t-0 ${
+          isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200 shadow-sm'
+        }`}
+      >
+        {activeTab === 'brief' && <BriefTab brief={brief} isDark={isDark} />}
         {activeTab === 'breakdown' && (
-          <BreakdownTab breakdown={breakdown} onChange={onBreakdownChange} />
+          <BreakdownTab breakdown={breakdown} onChange={onBreakdownChange} isDark={isDark} />
         )}
         {activeTab === 'qa' && (
           <QaTab
@@ -162,6 +186,7 @@ export function Workspace({
             onInputChange={onQaInputChange}
             onSubmit={onQaSubmit}
             isLoading={isQaLoading}
+            isDark={isDark}
           />
         )}
         {activeTab === 'research' && (
@@ -169,10 +194,16 @@ export function Workspace({
             suggestions={researchSuggestions}
             onGenerate={onGenerateResearch}
             isLoading={isLoading}
+            isDark={isDark}
           />
         )}
         {activeTab === 'reveal' && hasSubmitted && (
-          <RevealTab brief={brief} breakdown={breakdown} aiComparison={aiComparison} />
+          <RevealTab
+            brief={brief}
+            breakdown={breakdown}
+            aiComparison={aiComparison}
+            isDark={isDark}
+          />
         )}
       </div>
     </div>
@@ -181,32 +212,53 @@ export function Workspace({
 
 interface BriefTabProps {
   brief: Brief;
+  isDark: boolean;
 }
 
-function BriefTab({ brief }: BriefTabProps): React.JSX.Element {
+function BriefTab({ brief, isDark }: BriefTabProps): React.JSX.Element {
   return (
     <div className="p-6">
-      <div className="flex items-center gap-3 mb-4 pb-4 border-b">
+      <div
+        className={`flex items-center gap-3 mb-4 pb-4 border-b ${
+          isDark ? 'border-slate-700' : 'border-gray-200'
+        }`}
+      >
         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white font-semibold text-sm">
           {getInitials(brief.clientName)}
         </div>
         <div>
-          <p className="font-medium text-gray-900">{brief.clientName}</p>
-          <p className="text-sm text-gray-500">{brief.companyName}</p>
+          <p className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
+            {brief.clientName}
+          </p>
+          <p className={`text-sm ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+            {brief.companyName}
+          </p>
         </div>
         <span
           className={`ml-auto px-2 py-1 text-xs font-medium rounded-full ${
             brief.parameters.difficulty === 'Easy'
-              ? 'bg-green-100 text-green-700'
+              ? isDark
+                ? 'bg-green-900 text-green-300'
+                : 'bg-green-100 text-green-700'
               : brief.parameters.difficulty === 'Medium'
-                ? 'bg-yellow-100 text-yellow-700'
-                : 'bg-red-100 text-red-700'
+                ? isDark
+                  ? 'bg-yellow-900 text-yellow-300'
+                  : 'bg-yellow-100 text-yellow-700'
+                : isDark
+                  ? 'bg-red-900 text-red-300'
+                  : 'bg-red-100 text-red-700'
           }`}
         >
           {brief.parameters.difficulty}
         </span>
       </div>
-      <div className="prose prose-slate max-w-none whitespace-pre-wrap">{brief.content}</div>
+      <div
+        className={`prose max-w-none whitespace-pre-wrap ${
+          isDark ? 'prose-invert text-slate-300' : 'prose-slate text-gray-700'
+        }`}
+      >
+        {brief.content}
+      </div>
     </div>
   );
 }
@@ -214,26 +266,40 @@ function BriefTab({ brief }: BriefTabProps): React.JSX.Element {
 interface BreakdownTabProps {
   breakdown: BreakdownData;
   onChange: (data: BreakdownData) => void;
+  isDark: boolean;
 }
 
-function BreakdownTab({ breakdown, onChange }: BreakdownTabProps): React.JSX.Element {
+function BreakdownTab({ breakdown, onChange, isDark }: BreakdownTabProps): React.JSX.Element {
   return (
     <div className="p-6">
-      <p className="text-sm text-gray-600 mb-4">
+      <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
         Break down the brief into categories. What questions do you need answered? What decisions
         must you make?
       </p>
       <div className="grid md:grid-cols-2 gap-4">
         {BREAKDOWN_CATEGORIES.map(cat => (
-          <div key={cat.id} className="border rounded-lg p-3 bg-gray-50">
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
+          <div
+            key={cat.id}
+            className={`border rounded-lg p-3 ${
+              isDark ? 'bg-slate-700/50 border-slate-600' : 'bg-gray-50 border-gray-200'
+            }`}
+          >
+            <label
+              className={`block text-sm font-semibold mb-2 ${
+                isDark ? 'text-slate-200' : 'text-gray-700'
+              }`}
+            >
               {cat.icon} {cat.name}
             </label>
             <textarea
               value={breakdown[cat.id] ?? ''}
               onChange={e => onChange({ ...breakdown, [cat.id]: e.target.value })}
               placeholder={`Add your ${cat.name.toLowerCase()} notes...`}
-              className="w-full h-24 px-3 py-2 text-sm border border-gray-200 rounded-md resize-none focus:ring-2 focus:ring-indigo-500"
+              className={`w-full h-24 px-3 py-2 text-sm border rounded-md resize-none focus:ring-2 focus:ring-indigo-500 ${
+                isDark
+                  ? 'bg-slate-700 border-slate-600 text-white placeholder-slate-400'
+                  : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400'
+              }`}
             />
           </div>
         ))}
@@ -249,6 +315,7 @@ interface QaTabProps {
   onInputChange: (value: string) => void;
   onSubmit: () => void;
   isLoading: boolean;
+  isDark: boolean;
 }
 
 function QaTab({
@@ -258,6 +325,7 @@ function QaTab({
   onInputChange,
   onSubmit,
   isLoading,
+  isDark,
 }: QaTabProps): React.JSX.Element {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -270,7 +338,7 @@ function QaTab({
     <div className="flex flex-col h-[500px]">
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {messages.length === 0 && (
-          <div className="text-center text-gray-400 py-8">
+          <div className={`text-center py-8 ${isDark ? 'text-slate-400' : 'text-gray-400'}`}>
             <p>Ask {brief.clientName} clarifying questions about the brief.</p>
             <p className="text-sm mt-2">
               Personality: {brief.personality.name} - {brief.personality.desc}
@@ -284,7 +352,11 @@ function QaTab({
           >
             <div
               className={`max-w-[80%] p-3 rounded-lg ${
-                msg.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-800'
+                msg.role === 'user'
+                  ? 'bg-indigo-600 text-white'
+                  : isDark
+                    ? 'bg-slate-700 text-slate-200'
+                    : 'bg-gray-100 text-gray-800'
               }`}
             >
               {msg.content}
@@ -293,11 +365,17 @@ function QaTab({
         ))}
         {isLoading && (
           <div className="flex justify-start">
-            <div className="bg-gray-100 text-gray-500 p-3 rounded-lg">Typing...</div>
+            <div
+              className={`p-3 rounded-lg ${
+                isDark ? 'bg-slate-700 text-slate-400' : 'bg-gray-100 text-gray-500'
+              }`}
+            >
+              Typing...
+            </div>
           </div>
         )}
       </div>
-      <div className="p-4 border-t">
+      <div className={`p-4 border-t ${isDark ? 'border-slate-700' : 'border-gray-200'}`}>
         <div className="flex gap-2">
           <input
             type="text"
@@ -305,7 +383,11 @@ function QaTab({
             onChange={e => onInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Ask a clarifying question..."
-            className="flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
+            className={`flex-1 px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 ${
+              isDark
+                ? 'bg-slate-700 border-slate-600 text-white placeholder-slate-400'
+                : 'bg-white border-gray-300 text-gray-900 placeholder-gray-400'
+            }`}
           />
           <Button variant="primary" onClick={onSubmit} disabled={isLoading || !input.trim()}>
             Send
@@ -320,18 +402,26 @@ interface ResearchTabProps {
   suggestions: ResearchSuggestions | null;
   onGenerate: () => void;
   isLoading: boolean;
+  isDark: boolean;
 }
 
-function ResearchTab({ suggestions, onGenerate, isLoading }: ResearchTabProps): React.JSX.Element {
+function ResearchTab({
+  suggestions,
+  onGenerate,
+  isLoading,
+  isDark,
+}: ResearchTabProps): React.JSX.Element {
   if (isLoading) {
     return (
-      <div className="p-6 text-center py-8 text-gray-500">Generating research suggestions...</div>
+      <div className={`p-6 text-center py-8 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+        Generating research suggestions...
+      </div>
     );
   }
 
   if (!suggestions) {
     return (
-      <div className="p-6 text-center py-8 text-gray-500">
+      <div className={`p-6 text-center py-8 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
         <p>Click to generate research suggestions</p>
         <Button variant="primary" className="mt-4" onClick={onGenerate}>
           Generate Suggestions
@@ -351,12 +441,24 @@ function ResearchTab({ suggestions, onGenerate, isLoading }: ResearchTabProps): 
     <div className="p-6">
       <div className="grid md:grid-cols-2 gap-4">
         {categories.map(cat => (
-          <div key={cat.key} className="p-4 rounded-lg bg-gray-50 border">
-            <h3 className="font-semibold text-gray-800 mb-2">{cat.label}</h3>
+          <div
+            key={cat.key}
+            className={`p-4 rounded-lg border ${
+              isDark ? 'bg-slate-700/50 border-slate-600' : 'bg-gray-50 border-gray-200'
+            }`}
+          >
+            <h3 className={`font-semibold mb-2 ${isDark ? 'text-slate-200' : 'text-gray-800'}`}>
+              {cat.label}
+            </h3>
             <ul className="space-y-1">
               {(suggestions[cat.key] ?? []).map((item, idx) => (
-                <li key={idx} className="text-sm text-gray-700 flex items-start gap-2">
-                  <span className="text-gray-400">•</span>
+                <li
+                  key={idx}
+                  className={`text-sm flex items-start gap-2 ${
+                    isDark ? 'text-slate-300' : 'text-gray-700'
+                  }`}
+                >
+                  <span className={isDark ? 'text-slate-500' : 'text-gray-400'}>•</span>
                   {item}
                 </li>
               ))}
@@ -372,23 +474,32 @@ interface RevealTabProps {
   brief: Brief;
   breakdown: BreakdownData;
   aiComparison: AiComparisonData | null;
+  isDark: boolean;
 }
 
-function RevealTab({ brief, breakdown, aiComparison }: RevealTabProps): React.JSX.Element {
+function RevealTab({ brief, breakdown, aiComparison, isDark }: RevealTabProps): React.JSX.Element {
   return (
     <div className="p-6">
       {/* Hidden Parameters Reveal */}
-      <div className="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
-        <h3 className="font-semibold text-indigo-800 mb-3">🔓 Hidden Parameters</h3>
+      <div
+        className={`mb-6 p-4 rounded-lg border ${
+          isDark ? 'bg-indigo-900/30 border-indigo-700' : 'bg-indigo-50 border-indigo-200'
+        }`}
+      >
+        <h3 className={`font-semibold mb-3 ${isDark ? 'text-indigo-300' : 'text-indigo-800'}`}>
+          🔓 Hidden Parameters
+        </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
           {Object.entries(brief.parameters).map(
             ([key, value]) =>
               value && (
-                <div key={key} className="bg-white rounded p-2">
-                  <span className="text-gray-500 text-xs">
+                <div key={key} className={`rounded p-2 ${isDark ? 'bg-slate-700' : 'bg-white'}`}>
+                  <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
                     {key.replaceAll(/([A-Z])/g, ' $1').trim()}
                   </span>
-                  <div className="font-medium text-gray-800">{String(value)}</div>
+                  <div className={`font-medium ${isDark ? 'text-slate-200' : 'text-gray-800'}`}>
+                    {String(value)}
+                  </div>
                 </div>
               )
           )}
@@ -398,26 +509,53 @@ function RevealTab({ brief, breakdown, aiComparison }: RevealTabProps): React.JS
       {/* AI Comparison */}
       {aiComparison && (
         <div>
-          <h3 className="font-semibold text-gray-800 mb-3">🤖 AI Breakdown Comparison</h3>
-          <p className="text-sm text-gray-600 mb-4">
+          <h3 className={`font-semibold mb-3 ${isDark ? 'text-slate-200' : 'text-gray-800'}`}>
+            🤖 AI Breakdown Comparison
+          </h3>
+          <p className={`text-sm mb-4 ${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
             Compare your breakdown with an AI-generated ideal breakdown:
           </p>
           <div className="grid md:grid-cols-2 gap-4">
             {BREAKDOWN_CATEGORIES.map(cat => (
-              <div key={cat.id} className="border rounded-lg overflow-hidden">
-                <div className="bg-gray-100 px-3 py-2 text-sm font-medium">
+              <div
+                key={cat.id}
+                className={`border rounded-lg overflow-hidden ${
+                  isDark ? 'border-slate-600' : 'border-gray-200'
+                }`}
+              >
+                <div
+                  className={`px-3 py-2 text-sm font-medium ${
+                    isDark ? 'bg-slate-700 text-slate-200' : 'bg-gray-100 text-gray-700'
+                  }`}
+                >
                   {cat.icon} {cat.name}
                 </div>
-                <div className="grid grid-cols-2 divide-x">
+                <div
+                  className={`grid grid-cols-2 divide-x ${isDark ? 'divide-slate-600' : 'divide-gray-200'}`}
+                >
                   <div className="p-3">
-                    <div className="text-xs text-gray-500 mb-1">Your Breakdown</div>
-                    <div className="text-sm text-gray-700 whitespace-pre-wrap">
-                      {breakdown[cat.id] ?? <span className="text-gray-400 italic">Empty</span>}
+                    <div className={`text-xs mb-1 ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
+                      Your Breakdown
+                    </div>
+                    <div
+                      className={`text-sm whitespace-pre-wrap ${
+                        isDark ? 'text-slate-300' : 'text-gray-700'
+                      }`}
+                    >
+                      {breakdown[cat.id] ?? (
+                        <span className={isDark ? 'text-slate-500 italic' : 'text-gray-400 italic'}>
+                          Empty
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div className="p-3 bg-blue-50/50">
-                    <div className="text-xs text-blue-600 mb-1">AI Suggestion</div>
-                    <ul className="text-sm text-gray-700 space-y-1">
+                  <div className={`p-3 ${isDark ? 'bg-blue-900/20' : 'bg-blue-50/50'}`}>
+                    <div className={`text-xs mb-1 ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
+                      AI Suggestion
+                    </div>
+                    <ul
+                      className={`text-sm space-y-1 ${isDark ? 'text-slate-300' : 'text-gray-700'}`}
+                    >
                       {(aiComparison[cat.id] ?? []).map((item, idx) => (
                         <li key={idx} className="flex items-start gap-1">
                           <span className="text-blue-400">•</span>
